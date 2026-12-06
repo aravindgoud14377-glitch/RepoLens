@@ -1,6 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import httpx
+from urllib.parse import urlparse
+from fastapi import HTTPException
 from urllib.parse import urlparse
 app = FastAPI(
     title="RepoLens API",
@@ -36,18 +39,56 @@ class RepositoryRequest(BaseModel):
 
 
 @app.post("/api/repositories/validate")
-def validate_repository(request: RepositoryRequest):
+async def validate_repository(request: RepositoryRequest):
 
     parsed_url = urlparse(request.repo_url)
 
-    if parsed_url.netloc != "github.com":
+    if parsed_url.netloc.lower() != "github.com":
         return {
             "valid": False,
             "message": "Please enter a valid GitHub repository URL"
         }
 
-    return {
-        "valid": True,
-        "message": "GitHub repository URL accepted!",
-        "repository_url": request.repo_url
-    }
+    parts = parsed_url.path.strip("/").split("/")
+
+    if len(parts) != 2 or not all(parts):
+        return {
+            "valid": False,
+            "message": "Invalid repository URL format"
+        }
+
+    owner, repo = parts
+
+    repo = repo.removesuffix(".git")
+
+    github_api_url = f"https://api.github.com/repos/{owner}/{repo}"
+
+    async with httpx.AsyncClient() as client:
+
+        response = await client.get(github_api_url)
+
+    if response.status_code == 200:
+
+        data = response.json()
+
+        return {
+            "valid": True,
+            "message": "GitHub repository exists!",
+            "repository_name": data["full_name"],
+            "description": data["description"],
+            "stars": data["stargazers_count"],
+            "language": data["language"]
+        }
+
+    elif response.status_code == 404:
+
+        return {
+            "valid": False,
+            "message": "GitHub repository not found"
+        }
+
+    else:
+        raise HTTPException(
+            status_code=response.status_code,
+            detail="Unable to verify repository with GitHub"
+        )
