@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from pydantic import BaseModel
+from urllib.parse import urlparse
 app = FastAPI(
     title="RepoLens API",
     description="AI-powered code intelligence platform",
@@ -29,4 +30,24 @@ def home():
 def health():
     return {
         "status": "healthy"
+    }  
+class RepositoryRequest(BaseModel):
+    repo_url: str
+
+
+@app.post("/api/repositories/validate")
+def validate_repository(request: RepositoryRequest):
+
+    parsed_url = urlparse(request.repo_url)
+
+    if parsed_url.netloc != "github.com":
+        return {
+            "valid": False,
+            "message": "Please enter a valid GitHub repository URL"
+        }
+
+    return {
+        "valid": True,
+        "message": "GitHub repository URL accepted!",
+        "repository_url": request.repo_url
     }
