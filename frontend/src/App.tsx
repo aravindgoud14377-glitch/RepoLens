@@ -1,5 +1,13 @@
-import { useState } from "react";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+
+import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { 
+  useState } from "react";
 import "./App.css";
+
+// =====================================
+// 1. INTERFACES
+// =====================================
 
 interface Repository {
   valid: boolean;
@@ -10,10 +18,278 @@ interface Repository {
   language?: string | null;
 }
 
+interface FileResponse {
+  repository: string;
+  filename: string;
+  content: string;
+  line_statistics: {
+    total_lines: number;
+    code_lines: number;
+    blank_lines: number;
+    comment_lines: number;
+  };
+}
+
+interface RepositoryFile {
+  name: string;
+  path: string;
+  type: string;
+  line_statistics?: {
+    total_lines: number;
+    code_lines: number;
+    blank_lines: number;
+    comment_lines: number;
+  };
+}
+
+interface CodeStatistics {
+  total_lines: number;
+  code_lines: number;
+  blank_lines: number;
+  comment_lines: number;
+  todo_count: number;
+  fixme_count: number;
+  analyzed_files: number;
+  print_count: number;
+console_log_count: number;
+eval_count: number;
+pass_count: number;
+}
+
+interface AnalysisResponse {
+  repository: string;
+  total_files: number;
+  language_statistics: Record<string, number>;
+  code_statistics: CodeStatistics;
+  files: RepositoryFile[];
+}
+
+interface TreeNode {
+  name: string;
+  path: string;
+  type: "file" | "dir";
+  children: TreeNode[];
+}
+
+// =====================================
+// 2. BUILD FILE TREE
+// =====================================
+
+function buildFileTree(files: RepositoryFile[]): TreeNode[] {
+  const root: TreeNode[] = [];
+
+  files.forEach((file) => {
+    const parts = file.path.split("/");
+    let currentLevel = root;
+
+    parts.forEach((part, index) => {
+      const isFile = index === parts.length - 1;
+
+      let existingNode = currentLevel.find(
+        (node) => node.name === part
+      );
+
+      if (!existingNode) {
+        existingNode = {
+          name: part,
+          path: parts.slice(0, index + 1).join("/"),
+          type: isFile ? "file" : "dir",
+          children: [],
+        };
+
+        currentLevel.push(existingNode);
+      }
+
+      if (!isFile) {
+        currentLevel = existingNode.children;
+      }
+    });
+  });
+
+  return root;
+}
+
+// =====================================
+// 3. FILE TREE PROPS
+// =====================================
+
+interface FileTreeProps {
+  nodes: TreeNode[];
+  expandedFolders: Set<string>;
+  toggleFolder: (path: string) => void;
+  selectFile: (path: string) => void;
+  selectedFilePath: string;
+}
+
+// =====================================
+// 4. RECURSIVE FILE TREE COMPONENT
+// =====================================
+
+function FileTree({
+  nodes,
+  expandedFolders,
+  toggleFolder,
+  selectFile,
+  selectedFilePath,
+}: FileTreeProps) {
+  return (
+    <div className="file-tree">
+
+      {nodes.map((node) => {
+        const isExpanded = expandedFolders.has(node.path);
+        const isSelected = selectedFilePath === node.path;
+
+        return (
+          <div key={node.path}>
+
+            <div
+              className={`tree-item ${
+                isSelected ? "selected" : ""
+              }`}
+              onClick={() =>
+                node.type === "dir"
+                  ? toggleFolder(node.path)
+                  : selectFile(node.path)
+              }
+            >
+
+              {node.type === "dir" ? (
+                <>
+                  {isExpanded ? "📂" : "📁"} {node.name}
+                </>
+              ) : (
+                <>📄 {node.name}</>
+              )}
+
+            </div>
+
+            {node.type === "dir" && isExpanded && (
+              <div className="tree-children">
+
+                <FileTree
+                  nodes={node.children}
+                  expandedFolders={expandedFolders}
+                  toggleFolder={toggleFolder}
+                  selectFile={selectFile}
+                  selectedFilePath={selectedFilePath}
+                />
+
+              </div>
+            )}
+
+          </div>
+        );
+      })}
+
+    </div>
+  );
+}
+// =====================================
+// CODE LANGUAGE DETECTION
+// =====================================
+
+function getSyntaxLanguage(filename: string): string {
+
+  const extension = filename.split(".").pop()?.toLowerCase();
+
+  const languageMap: Record<string, string> = {
+    py: "python",
+    java: "java",
+    js: "javascript",
+    jsx: "jsx",
+    ts: "typescript",
+    tsx: "tsx",
+    html: "html",
+    css: "css",
+    json: "json",
+    sql: "sql",
+    cpp: "cpp",
+    c: "c",
+    go: "go",
+    rs: "rust", 
+    md: "markdown",
+    rb: "ruby",
+    php: "php",
+    swift: "swift",
+    kt: "kotlin",
+    sh: "bash",
+    yml: "yaml",
+    yaml: "yaml",
+    xml: "xml",
+  };
+
+  return languageMap[extension || ""] || "text";
+}
+// =====================================
+// 5. MAIN APP COMPONENT
+// =====================================
+
 function App() {
+
+  // STATE VARIABLES
+
   const [repoUrl, setRepoUrl] = useState("");
+  const [filePath, setFilePath] = useState("");
+
   const [result, setResult] = useState<Repository | null>(null);
+  const [fileResult, setFileResult] = useState<FileResponse | null>(null);
+
   const [loading, setLoading] = useState(false);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [fileError, setFileError] = useState("");
+
+  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+
+  // FILE EXPLORER STATES
+
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
+    new Set()
+  );
+
+  const [selectedFilePath, setSelectedFilePath] = useState("");
+
+  // BUILD FILE TREE
+
+  const fileTree = analysis
+    ? buildFileTree(analysis.files)
+    : [];
+
+  // =====================================
+  // 6. TOGGLE FOLDER
+  // =====================================
+
+  const toggleFolder = (path: string) => {
+    setExpandedFolders((previous) => {
+      const updated = new Set(previous);
+
+      if (updated.has(path)) {
+        updated.delete(path);
+      } else {
+        updated.add(path);
+      }
+
+      return updated;
+    });
+  };
+
+  // =====================================
+  // 7. SELECT FILE
+  // =====================================
+
+  const selectFile = (path: string) => {
+  setSelectedFilePath(path);
+  setFilePath(path);
+  setFileResult(null);
+  setFileError("");
+
+  void readRepositoryFile(path);
+};
+
+  // =====================================
+  // 8. VALIDATE REPOSITORY
+  // =====================================
 
   const validateRepository = async () => {
     setLoading(true);
@@ -35,17 +311,122 @@ function App() {
 
       const data: Repository = await response.json();
 
+      if (!response.ok) {
+        throw new Error(data.message || "Repository validation failed");
+      }
+
       setResult(data);
 
     } catch (error) {
       setResult({
         valid: false,
-        message: "Unable to connect to backend.",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Unable to connect to backend.",
       });
-    }
 
-    setLoading(false);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  // =====================================
+  // 9. READ REPOSITORY FILE
+  // =====================================
+
+  const readRepositoryFile = async (path?: string) => {
+    setFileLoading(true);
+    setFileResult(null);
+    setFileError("");
+    const pathToRead = path ?? filePath;
+    try {
+      const response = await fetch(
+        "http://127.0.0.1:8000/api/repositories/read-file",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            repo_url: repoUrl,
+            file_path: pathToRead,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Unable to read file");
+      }
+
+      setFileResult(data as FileResponse);
+
+    } catch (error) {
+      setFileError(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to backend."
+      );
+
+    } finally {
+      setFileLoading(false);
+    }
+  };
+
+  // =====================================
+  // 10. ANALYZE REPOSITORY
+  // =====================================
+
+  const analyzeRepository = async () => {
+    setAnalysisLoading(true);
+    setAnalysis(null);
+    setAnalysisError("");
+
+    setExpandedFolders(new Set());
+    setSelectedFilePath("");
+    setFileResult(null);
+
+    try {
+      const response = await fetch(
+        "http://127.0.0.1:8000/api/repositories/analyze",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            repo_url: repoUrl,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || "Repository analysis failed"
+        );
+      }
+
+      setAnalysis(data as AnalysisResponse);
+
+    } catch (error) {
+      setAnalysisError(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to backend."
+      );
+
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  // =====================================
+  // 11. UI
+  // =====================================
 
   return (
     <div className="container">
@@ -53,6 +434,8 @@ function App() {
       <h1>RepoLens</h1>
 
       <p>AI-Powered Code Intelligence Platform</p>
+
+      {/* REPOSITORY VALIDATION */}
 
       <div className="search-box">
 
@@ -67,16 +450,20 @@ function App() {
           onClick={validateRepository}
           disabled={loading || !repoUrl.trim()}
         >
-          {loading ? "Analyzing..." : "Validate Repository"}
+          {loading ? "Validating..." : "Validate Repository"}
         </button>
 
       </div>
+
+      {/* REPOSITORY INFORMATION */}
 
       {result && (
         <div className="result-card">
 
           <h2>
-            {result.valid ? "Repository Found ✅" : "Validation Failed ❌"}
+            {result.valid
+              ? "Repository Found ✅"
+              : "Validation Failed ❌"}
           </h2>
 
           <p>{result.message}</p>
@@ -110,6 +497,275 @@ function App() {
 
         </div>
       )}
+
+      {/* READ FILE */}
+
+      <div className="file-section">
+
+        <h2>Read Repository File 📂</h2>
+
+        <input
+          type="text"
+          placeholder="Enter file path"
+          value={filePath}
+          onChange={(e) => setFilePath(e.target.value)}
+        />
+
+        <button
+          onClick={() => readRepositoryFile()}
+          disabled={
+            fileLoading ||
+            !repoUrl.trim() ||
+            !filePath.trim()
+          }
+        >
+          {fileLoading ? "Reading File..." : "Read File"}
+        </button>
+
+      </div>
+
+      {/* ANALYZE REPOSITORY */}
+
+      <div className="analysis-section">
+
+        <h2>Analyze Entire Repository 🔍</h2>
+
+        <button
+          onClick={analyzeRepository}
+          disabled={analysisLoading || !repoUrl.trim()}
+        >
+          {analysisLoading
+            ? "Analyzing Repository..."
+            : "Analyze Repository"}
+        </button>
+
+      </div>
+
+      {/* ANALYSIS ERROR */}
+
+      {analysisError && (
+        <div className="result-card">
+
+          <h3>Analysis Failed ❌</h3>
+
+          <p>{analysisError}</p>
+
+        </div>
+      )}
+
+      {/* ANALYSIS RESULTS */}
+
+      {analysis && (
+        <div className="result-card">
+
+          <h2>Repository Analysis Completed ✅</h2>
+
+          <p>
+            <strong>Repository:</strong>{" "}
+            {analysis.repository}
+          </p>
+
+          <h3>Total Files: {analysis.total_files}</h3>
+
+          {/* CODE STATISTICS */}
+
+          <h3>Code Statistics</h3>
+
+          <div className="code-stats">
+
+            <div className="code-card">
+  <h4>TODO Items</h4>
+  <p>{analysis.code_statistics.todo_count}</p>
+</div>
+
+<div className="code-card">
+  <h4>FIXME Items</h4>
+  <p>{analysis.code_statistics.fixme_count}</p>
+</div>
+
+            <div className="code-card">
+              <h4>Code Lines</h4>
+              <p>{analysis.code_statistics.code_lines}</p>
+            </div>
+<div className="code-card">
+              <h4>Total Lines</h4>
+              <p>{analysis.code_statistics.total_lines}</p>
+            </div>
+            <div className="code-card">
+              <h4>Blank Lines</h4>
+              <p>{analysis.code_statistics.blank_lines}</p>
+            </div>
+
+            <div className="code-card">
+              <h4>Comment Lines</h4>
+              <p>{analysis.code_statistics.comment_lines}</p>
+            </div>
+            <div className="code-card">
+  <h4>Print Statements</h4>
+  <p>{analysis.code_statistics.print_count}</p>
+</div>
+
+<div className="code-card">
+  <h4>Console Logs</h4>
+  <p>{analysis.code_statistics.console_log_count}</p>
+</div>
+
+<div className="code-card">
+  <h4>Eval Usage</h4>
+  <p>{analysis.code_statistics.eval_count}</p>
+</div>
+
+<div className="code-card">
+  <h4>Pass Statements</h4>
+  <p>{analysis.code_statistics.pass_count}</p>
+</div>
+
+          </div>
+
+          <p>
+            Analyzed Files:{" "}
+            {analysis.code_statistics.analyzed_files}
+          </p>
+
+          {/* LANGUAGE STATISTICS */}
+
+          <h3>Language Statistics</h3>
+
+          <div className="language-stats">
+
+            {Object.entries(analysis.language_statistics).map(
+              ([language, count]) => (
+                <div className="language-card" key={language}>
+                  <h4>{language}</h4>
+                  <p>{count} files</p>
+                </div>
+              )
+            )}
+
+          </div>
+
+          {/* INTERACTIVE FILE EXPLORER */}
+
+          <h3>Repository File Explorer 📂</h3>
+
+          <div className="explorer-container">
+
+            <div className="explorer-header">
+              <h4>📁 {analysis.repository}</h4>
+            </div>
+
+            <FileTree
+              nodes={fileTree}
+              expandedFolders={expandedFolders}
+              toggleFolder={toggleFolder}
+              selectFile={selectFile}
+              selectedFilePath={selectedFilePath}
+            />
+
+          </div>
+
+          {selectedFilePath && (
+            <p className="selected-file">
+              Selected File: <strong>{selectedFilePath}</strong>
+            </p>
+          )}
+
+        </div>
+      )}
+
+      {/* FILE ERROR */}
+
+      {fileError && (
+        <div className="result-card">
+
+          <h3>Unable to Read File ❌</h3>
+
+          <p>{fileError}</p>
+
+        </div>
+      )}
+
+    {/* PROFESSIONAL CODE VIEWER */}
+
+{fileResult && (
+  <div className="result-card code-viewer">
+
+    <div className="code-viewer-header">
+
+      <div>
+        <h2>Code Viewer 💻</h2>
+  {/* INDIVIDUAL FILE STATISTICS */}
+
+<div className="code-stats">
+
+  <div className="code-card">
+    <h4>Total Lines</h4>
+    <p>{fileResult.line_statistics.total_lines}</p>
+  </div>
+
+  <div className="code-card">
+    <h4>Code Lines</h4>
+    <p>{fileResult.line_statistics.code_lines}</p>
+  </div>
+
+  <div className="code-card">
+    <h4>Blank Lines</h4>
+    <p>{fileResult.line_statistics.blank_lines}</p>
+  </div>
+
+  <div className="code-card">
+    <h4>Comment Lines</h4>
+    <p>{fileResult.line_statistics.comment_lines}</p>
+  </div>
+
+</div>
+        <p>
+          <strong>Repository:</strong>{" "}
+          {fileResult.repository}
+        </p>
+
+        <p>
+          <strong>File:</strong>{" "}
+          {fileResult.filename}
+        </p>
+      </div>
+
+      <span className="language-badge">
+        {getSyntaxLanguage(fileResult.filename).toUpperCase()}
+      </span>
+
+    </div>
+
+    <div className="code-viewer-content">
+
+ <SyntaxHighlighter
+  language={getSyntaxLanguage(fileResult.filename)}
+  style={vscDarkPlus}
+  showLineNumbers
+  wrapLongLines={false}
+  customStyle={{
+    margin: 0,
+    padding: "20px",
+    background: "#080e1a",
+    fontSize: "13px",
+    lineHeight: "1.7",
+    textAlign: "left",
+    whiteSpace: "pre",
+    overflowX: "auto",
+  }}
+  lineNumberStyle={{
+    color: "#64748b",
+    minWidth: "3em",
+    paddingRight: "16px",
+  }}
+>
+  {fileResult.content.replace(/\r\n/g, "\n").replace(/\r/g, "\n")}
+</SyntaxHighlighter>
+
+    </div>
+
+  </div>
+)}
 
     </div>
   );

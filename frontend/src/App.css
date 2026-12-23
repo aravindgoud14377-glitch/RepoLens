@@ -1,13 +1,53 @@
-.container {
-  text-align: center;
-  margin: 80px auto;
-  font-family: Arial, sans-serif;
-  max-width: 800px;
+/* =====================================
+   GLOBAL STYLES
+===================================== */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-h1 {
-  font-size: 40px;
+body {
+  background: #0b1120;
+  color: #e2e8f0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  min-height: 100vh;
 }
+
+button,
+input {
+  font-family: inherit;
+}
+
+/* =====================================
+   MAIN CONTAINER
+===================================== */
+
+.container {
+  width: 92%;
+  max-width: 1250px;
+  margin: 45px auto;
+  text-align: center;
+}
+
+.container > h1 {
+  font-size: 38px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  color: #60a5fa;
+  margin-bottom: 10px;
+}
+
+.container > p {
+  color: #94a3b8;
+  font-size: 16px;
+  margin-bottom: 25px;
+}
+
+/* =====================================
+   SEARCH SECTION
+===================================== */
 
 .search-box {
   margin-top: 30px;
@@ -15,19 +55,45 @@ h1 {
 
 input {
   width: 350px;
-  padding: 12px;
+  max-width: 100%;
+  padding: 13px 16px;
   margin: 10px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  background: #111c30;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  outline: none;
+  transition: border 0.2s, box-shadow 0.2s;
 }
 
+input::placeholder {
+  color: #64748b;
+}
+
+input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* =====================================
+   BUTTONS
+===================================== */
+
 button {
-  padding: 12px 20px;
-  background-color: #2563eb;
+  padding: 12px 22px;
+  background: #2563eb;
   color: white;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  transition: background 0.2s, transform 0.2s;
+}
+
+button:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-2px);
 }
 
 button:disabled {
@@ -35,21 +101,381 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* =====================================
+   RESULT CARD
+===================================== */
+
 .result-card {
-  margin: 35px auto;
+  margin: 30px auto;
   padding: 25px;
-  max-width: 550px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
+  max-width: 750px;
+  border: 1px solid #26354d;
+  border-radius: 14px;
   text-align: left;
-  background-color: #f9fafb;
+  background: #111c30;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
 }
 
 .result-card h2 {
   text-align: center;
+  color: #4ade80;
+  margin-bottom: 15px;
 }
 
 .repository-details {
   margin-top: 20px;
-  line-height: 1.8;
+  line-height: 2;
+  color: #cbd5e1;
+}
+
+/* =====================================
+   FILE SECTION
+===================================== */
+
+.file-section {
+  margin-top: 30px;
+  padding: 25px;
+  border: 1px solid #26354d;
+  border-radius: 14px;
+  background: #111c30;
+  text-align: left;
+}
+
+.file-section h2,
+.file-section h3 {
+  color: #60a5fa;
+  margin-bottom: 15px;
+}
+
+.file-section input {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  margin: 15px 0;
+}
+
+.file-section button {
+  margin-top: 5px;
+}
+
+/* =====================================
+   CODE VIEWER
+===================================== */
+
+.file-content {
+  background: #080e1a;
+  color: #cbd5e1;
+  padding: 22px;
+  border: 1px solid #26354d;
+  border-radius: 10px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  max-height: 500px;
+  overflow-y: auto;
+  margin-top: 20px;
+}
+
+.file-content code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* =====================================
+   ANALYSIS SECTION
+===================================== */
+
+.analysis-section {
+  margin-top: 30px;
+  padding: 28px;
+  border: 1px solid #26354d;
+  border-radius: 14px;
+  background: #111c30;
+  text-align: left;
+}
+
+.analysis-section h2,
+.analysis-section h3 {
+  color: #60a5fa;
+  margin-bottom: 18px;
+}
+
+.analysis-section button {
+  padding: 12px 22px;
+}
+
+.analysis-section ul {
+  text-align: left;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  color: #cbd5e1;
+}
+
+/* =====================================
+   CODE STATISTICS
+===================================== */
+
+.code-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin: 25px 0;
+}
+
+.code-card {
+  background: #111827;
+  border: 1px solid #263244;
+  border-radius: 12px;
+  padding: 18px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.code-card:hover {
+  transform: translateY(-3px);
+  border-color: #3b82f6;
+}
+
+.code-card h4 {
+  color: #94a3b8;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.code-card p {
+  color: #f8fafc;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+/* =====================================
+   LANGUAGE STATISTICS
+===================================== */
+
+.language-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.language-card {
+  background: #172640;
+  padding: 20px 15px;
+  border: 1px solid #293c5a;
+  border-radius: 12px;
+  text-align: center;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.language-card:hover {
+  transform: translateY(-4px);
+  border-color: #3b82f6;
+}
+
+.language-card h4 {
+  margin-bottom: 10px;
+  color: #cbd5e1;
+  font-size: 15px;
+}
+
+.language-card p {
+  font-size: 23px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+/* =====================================
+   FILE EXPLORER
+===================================== */
+
+.explorer-container {
+  background: #080e1a;
+  color: #e2e8f0;
+  border: 1px solid #26354d;
+  border-radius: 12px;
+  padding: 22px;
+  margin-top: 20px;
+  text-align: left;
+  width: 100%;
+  max-width: 850px;
+}
+
+.explorer-header {
+  border-bottom: 1px solid #334155;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+}
+
+.explorer-header h4 {
+  color: #60a5fa;
+  margin: 0;
+  font-size: 16px;
+}
+
+.file-tree {
+  font-family: Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.tree-item {
+  padding: 9px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+  overflow-wrap: anywhere;
+}
+
+.tree-item:hover {
+  background: #1e293b;
+}
+
+.tree-item.selected {
+  background: #1d4ed8;
+  color: white;
+}
+
+.tree-children {
+  margin-left: 18px;
+  border-left: 1px solid #334155;
+  padding-left: 10px;
+}
+
+.selected-file {
+  margin-top: 15px;
+  color: #60a5fa;
+  overflow-wrap: anywhere;
+}
+
+/* =====================================
+   SCROLLBAR
+===================================== */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 768px) {
+  .container {
+    width: 94%;
+    margin: 25px auto;
+  }
+
+  .container > h1 {
+    font-size: 30px;
+  }
+
+  .result-card,
+  .file-section,
+  .analysis-section {
+    padding: 18px;
+  }
+
+  .code-stats,
+  .language-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  input {
+    width: 100%;
+    margin: 10px 0;
+  }
+
+  button {
+    max-width: 100%;
+  }
+
+  .explorer-container {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 420px) {
+  .code-stats,
+  .language-stats {
+    grid-template-columns: 1fr;
+  }
+}
+/* =====================================
+   PROFESSIONAL CODE VIEWER
+===================================== */
+
+.code-viewer {
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+
+.code-viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  background: #111c30;
+  border-bottom: 1px solid #334155;
+}
+
+.code-viewer-header h2 {
+  color: #60a5fa;
+  margin-bottom: 12px;
+}
+
+.code-viewer-header p {
+  color: #94a3b8;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.language-badge {
+  background: #1d4ed8;
+  color: white;
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.code-viewer-content {
+  max-height: 600px;
+  overflow: auto;
+  background: #080e1a;
+}
+
+.code-viewer-content pre {
+  margin: 0 !important;
+}
+
+@media (max-width: 600px) {
+  .code-viewer-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.code-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
 }
