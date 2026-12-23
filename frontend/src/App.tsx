@@ -4,7 +4,7 @@ import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { 
   useState } from "react";
 import "./App.css";
-
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 // =====================================
 // 1. INTERFACES
 // =====================================
@@ -297,7 +297,7 @@ function App() {
 
     try {
       const response = await fetch(
-        "http://127.0.0.1:8000/api/repositories/validate",
+        `${API_BASE_URL}/api/repositories/validate`,
         {
           method: "POST",
           headers: {
@@ -342,7 +342,7 @@ function App() {
     const pathToRead = path ?? filePath;
     try {
       const response = await fetch(
-        "http://127.0.0.1:8000/api/repositories/read-file",
+        `${API_BASE_URL}/api/repositories/read-file`,
         {
           method: "POST",
           headers: {
@@ -390,7 +390,7 @@ function App() {
 
     try {
       const response = await fetch(
-        "http://127.0.0.1:8000/api/repositories/analyze",
+        `${API_BASE_URL}/api/repositories/analyze`,
         {
           method: "POST",
           headers: {
