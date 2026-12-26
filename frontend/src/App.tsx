@@ -17,6 +17,20 @@ interface Repository {
   stars?: number;
   language?: string | null;
 }
+interface SecurityFinding {
+    rule_id: string;
+    filename: string;
+    line: number;
+    severity: string;
+    message: string;
+}
+
+interface SecurityScanResponse {
+    repository: string;
+    total_findings: number;
+    findings: SecurityFinding[];
+    scan_errors: any[];
+}
 
 interface FileResponse {
   repository: string;
@@ -249,7 +263,14 @@ function App() {
   );
 
   const [selectedFilePath, setSelectedFilePath] = useState("");
+  const [securityScan, setSecurityScan] =
+    useState<SecurityScanResponse | null>(null);
 
+  const [securityLoading, setSecurityLoading] =
+      useState(false);
+
+  const [securityError, setSecurityError] =
+      useState<string | null>(null);
   // BUILD FILE TREE
 
   const fileTree = analysis
@@ -269,9 +290,22 @@ function App() {
       } else {
         updated.add(path);
       }
-
       return updated;
     });
+  };
+  const severityCounts = {
+    critical: securityScan?.findings.filter(
+      (finding) => finding.severity.toUpperCase() === "CRITICAL"
+    ).length ?? 0,
+    high: securityScan?.findings.filter(
+      (finding) => finding.severity.toUpperCase() === "ERROR"
+    ).length ?? 0,
+    medium: securityScan?.findings.filter(
+      (finding) => finding.severity.toUpperCase() === "WARNING"
+    ).length ?? 0,
+    low: securityScan?.findings.filter(
+      (finding) => finding.severity.toUpperCase() === "INFO"
+    ).length ?? 0,
   };
 
   // =====================================
@@ -423,7 +457,46 @@ function App() {
       setAnalysisLoading(false);
     }
   };
+const runSecurityScan = async () => {
+    setSecurityLoading(true);
+    setSecurityError(null);
+    setSecurityScan(null);
 
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/repositories/security-scan`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    repo_url: repoUrl,
+                }),
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Security scan failed"
+            );
+        }
+
+        setSecurityScan(data);
+
+    } catch (error) {
+        setSecurityError(
+            error instanceof Error
+                ? error.message
+                : "Something went wrong"
+        );
+
+    } finally {
+        setSecurityLoading(false);
+    }
+};
   // =====================================
   // 11. UI
   // =====================================
@@ -538,7 +611,112 @@ function App() {
             ? "Analyzing Repository..."
             : "Analyze Repository"}
         </button>
+<button
+    className="security-scan-button"
+    onClick={runSecurityScan}
+    disabled={securityLoading || !repoUrl.trim()}
+>
+    {securityLoading
+        ? "Scanning Repository..."
+        : "Run Security Scan"}
+</button>
+{securityError && (
+    <div className="security-error">
+        {securityError}
+    </div>
+)}
 
+{securityScan && (
+    <section className="security-results">
+
+        <h2>Security Scan Results</h2>
+
+        <p className="scanned-repository">
+            Repository: {securityScan.repository}
+        </p>
+
+        <div className="security-summary">
+            <div className="security-summary-card">
+                <h3>Total Findings</h3>
+                <p>{securityScan.total_findings}</p>
+            </div>
+
+            <div className="security-summary-card">
+                <h3>Scan Errors</h3>
+                <p>{securityScan.scan_errors.length}</p>
+            </div>
+          <div className="security-findings">
+
+    <h3>Security Findings</h3>
+
+    {securityScan.findings.length === 0 ? (
+        <div className="no-findings">
+            <span>✓</span>
+            <h4>No Security Issues Detected</h4>
+            <p>
+                Semgrep did not detect any matching issues
+                in the scanned repository.
+            </p>
+        </div>
+        
+    ) : (
+        securityScan.findings.map((finding, index) => (
+            <div className="finding-card" key={index}>
+
+               <div className="finding-header">
+    <span className={`severity-badge ${finding.severity.toLowerCase()}`}>
+        {finding.severity}
+    </span>
+
+    <span>Line {finding.line}</span>
+</div>
+
+                <h4>{finding.rule_id}</h4>
+
+                <p>{finding.message}</p>
+
+                <small>{finding.filename}</small>
+
+            </div>
+        ))
+    )}
+
+</div>
+<div className="severity-grid">
+
+    <div className="severity-card critical">
+        <h3>Critical</h3>
+        <p>{severityCounts.critical}</p>
+    </div>
+
+    <div className="severity-card high">
+        <h3>High</h3>
+        <p>{severityCounts.high}</p>
+    </div>
+
+    <div className="severity-card medium">
+        <h3>Medium</h3>
+        <p>{severityCounts.medium}</p>
+    </div>
+
+    <div className="severity-card low">
+        <h3>Low</h3>
+        <p>{severityCounts.low}</p>
+    </div>
+
+</div>
+            <div className="security-summary-card">
+                <h3>Scan Status</h3>
+                <p>
+                    {securityScan.scan_errors.length === 0
+                        ? "Completed"
+                        : "Completed with errors"}
+                </p>
+            </div>
+        </div>
+
+    </section>
+)}
       </div>
 
       {/* ANALYSIS ERROR */}
