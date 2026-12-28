@@ -24,6 +24,10 @@ interface SecurityFinding {
     severity: string;
     message: string;
 }
+interface AIReviewResponse {
+    filename: string;
+    review: string;
+}
 
 interface SecurityScanResponse {
     repository: string;
@@ -265,7 +269,11 @@ function App() {
   const [selectedFilePath, setSelectedFilePath] = useState("");
   const [securityScan, setSecurityScan] =
     useState<SecurityScanResponse | null>(null);
+  const [aiReview, setAiReview] = useState<AIReviewResponse | null>(null);
 
+const [aiLoading, setAiLoading] = useState(false);
+
+const [aiError, setAiError] = useState<string | null>(null);
   const [securityLoading, setSecurityLoading] =
       useState(false);
 
@@ -495,6 +503,49 @@ const runSecurityScan = async () => {
 
     } finally {
         setSecurityLoading(false);
+    }
+};
+const runAIReview = async () => {
+    if (!fileResult?.content) {
+        setAiError("Please select a file before running AI review.");
+        return;
+    }
+
+    setAiLoading(true);
+    setAiError(null);
+    setAiReview(null);
+
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/ai/code-review`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    filename: fileResult.filename,
+                    code: fileResult.content,
+                }),
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "AI code review failed");
+        }
+
+        setAiReview(data);
+
+    } catch (error) {
+        setAiError(
+            error instanceof Error
+                ? error.message
+                : "Something went wrong"
+        );
+    } finally {
+        setAiLoading(false);
     }
 };
   // =====================================
@@ -906,6 +957,16 @@ const runSecurityScan = async () => {
           <strong>File:</strong>{" "}
           {fileResult.filename}
         </p>
+
+  {/* AI CODE REVIEW BUTTON */}
+        <button
+        
+  className="ai-review-button"
+  onClick={runAIReview}
+  disabled={aiLoading || !fileResult}
+>
+  {aiLoading ? "AI Reviewing..." : "🤖 Review Code with AI"}
+</button>
       </div>
 
       <span className="language-badge">
@@ -940,6 +1001,29 @@ const runSecurityScan = async () => {
   {fileResult.content.replace(/\r\n/g, "\n").replace(/\r/g, "\n")}
 </SyntaxHighlighter>
 
+    </div>
+
+  </div>
+)}
+{/* AI REVIEW RESULTS */}
+{aiError && (
+  <div className="ai-error">
+    <h3>AI Review Error</h3>
+    <p>{aiError}</p>
+  </div>
+)}
+
+{aiReview && (
+  <div className="ai-review-results">
+
+    <h2>🤖 AI Code Review</h2>
+
+    <p>
+      <strong>Reviewed File:</strong> {aiReview.filename}
+    </p>
+
+    <div className="ai-review-content">
+      <pre>{aiReview.review}</pre>
     </div>
 
   </div>

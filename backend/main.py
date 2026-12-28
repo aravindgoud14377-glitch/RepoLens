@@ -155,7 +155,9 @@ class SecurityScanRequest(BaseModel):
 class ReadFileRequest(BaseModel):
     repo_url: str
     file_path: str
-
+class AIReviewRequest(BaseModel):
+    filename: str
+    code: str
 
 # ==========================================
 # 6. GITHUB API HELPERS
@@ -338,6 +340,41 @@ def scan_repository_with_semgrep(repository_path):
     scan_data = json.loads(result.stdout)
 
     return scan_data
+async def generate_ai_response(prompt: str):
+
+    ollama_url = "http://localhost:11434/api/generate"
+
+    payload = {
+        "model": "qwen2.5-coder:3b",
+        "prompt": prompt,
+        "stream": False
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+
+            response = await client.post(
+                ollama_url,
+                json=payload
+            )
+
+            response.raise_for_status()
+
+            result = response.json()
+
+            return result["response"]
+
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=504,
+            detail="AI model response timed out"
+        )
+
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to connect to Ollama"
+        )    
 # ==========================================
 # 7. CODE LINE AND QUALITY ANALYSIS
 # ==========================================
@@ -922,7 +959,65 @@ async def security_scan_repository(request: SecurityScanRequest):
     finally:
         if temp_dir:
             shutil.rmtree(temp_dir, ignore_errors=True)
+@app.post("/api/ai/code-review")
+async def ai_code_review(request: AIReviewRequest):
 
+    if not request.code.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Code cannot be empty"
+        )
+
+    if len(request.code) > 20000:
+        raise HTTPException(
+            status_code=400,
+            detail="Code exceeds the maximum limit of 20,000 characters"
+        )
+
+    prompt = f"""
+You are an experienced senior software engineer.
+
+Review the following source code.
+
+Filename: {request.filename}
+
+Code:
+{request.code}
+
+Analyze:
+1. Bugs and logical errors
+2. Code quality and readability
+3. Performance issues
+4. Potential security vulnerabilities
+5. Suggestions for improvement
+
+Explain each issue clearly.
+
+Important rules:
+1. Understand the intended purpose of the code before suggesting changes.
+22. Preserve existing function and variable names when they are meaningful.
+   Do not suggest renaming a function simply because another name is possible.
+   Only recommend renaming when the existing name is misleading or incorrect.
+3. Avoid unnecessary code changes. Focus on meaningful improvements.
+3. Do not give contradictory suggestions.
+4. Distinguish actual bugs from optional improvements.
+5. Do not invent problems.
+6. If the code is correct, clearly state that no issues were found.
+
+Provide a structured review with:
+- Bugs
+- Code Quality
+- Performance
+- Security
+- Suggested Fixes
+"""
+
+    review = await generate_ai_response(prompt)
+
+    return {
+        "filename": request.filename,
+        "review": review
+    }
 # ==========================================
 # 15. TEMPORARY LOCAL SEMGREP TEST
 # ==========================================
